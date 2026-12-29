@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4EFE9"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mes bots"><link rel="manifest" href="manifest.json"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Mes bots</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F4EFE9;color:#2a1f17;font:15px/1.4 -apple-system,'Segoe UI',Roboto,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px 32px}
+h1{font:600 28px Georgia,serif;margin:4px 0 2px}.sous{color:#8a7b6e;margin-bottom:16px}
+.carte{background:#FFFDFA;border:1px solid #ECE4DA;border-radius:16px;padding:14px;margin-bottom:12px}
+.bot{display:flex;align-items:center;gap:12px}.bot img{width:46px;height:46px}.bot .n{font:600 19px Georgia,serif}.bot .e{color:#8a7b6e;font-size:13.5px}.bot .g{flex:1;min-width:0}
+button{font:inherit;border-radius:20px;height:38px;padding:0 15px;border:1px solid #E2D6C8;background:#FFFDFA;color:#2a1f17}button.p{background:#6B4A32;border-color:#6B4A32;color:#fff}button:disabled{opacity:.5}
+.alerte{background:#FBECE8;border-color:#EFCDC5;color:#B5483B}
+.t{font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}.t span{font-weight:400;font-size:12px;color:#8a7b6e}
+.frise{position:relative;height:86px}.bar{position:absolute;top:24px;height:18px;border-radius:4px}.lbl{position:absolute;font-size:11px;transform:translateX(-50%);white-space:nowrap}
+.ev{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #F0E8DE}.ev:last-child{border:0}.ev .h{color:#8a7b6e;width:42px;flex:none}.ev .pt{width:9px;height:9px;border-radius:5px;margin-top:6px;flex:none}
+.q{display:flex;gap:8px}.q input{flex:1;min-width:0;height:40px;border-radius:20px;border:1px solid #E2D6C8;padding:0 14px;font:inherit;background:#F4EFE9}
+.rep{white-space:pre-wrap;margin-top:10px;color:#6f6156}.leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px 0 8px}
+</style></head><body>
+<h1>Mes bots</h1><div class="sous" id="maj">Chargement…</div>
+<div id="gmail" class="carte alerte" hidden></div>
+<div id="bots"></div>
+<div class="carte"><div class="t">La journée de Mailo<span class="leg"><i style="background:#D85A30"></i>éveillé<i style="background:#C9C7BE"></i>dort<i style="background:#ECE2D6"></i>PC éteint</span></div><div class="frise" id="frise"></div></div>
+<div class="carte" id="boxq"><div class="t">Demander à Argos</div><div class="q"><input id="qi" placeholder="Ta question…" enterkeyhint="send"><button class="p" id="qb">Envoyer</button></div><div class="rep" id="qr"></div></div>
+<div class="carte"><div class="t">Aujourd'hui</div><div id="journal"></div></div>
+<script>window.LECTURE=1;
+// Le code est après le # de l'adresse (jamais envoyé au serveur). Il reste dans l'adresse pour que l'icône de l'écran d'accueil marche.
+const CLE_LOCALE='mes-bots-code', b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function dechiffre(o,code){const te=new TextEncoder(),m=await crypto.subtle.importKey('raw',te.encode(code),'PBKDF2',false,['deriveKey']);
+ const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(o.s),iterations:200000},m,{name:'AES-GCM',length:256},false,['decrypt']);
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(o.iv)},k,b64(o.ct))))}
+async function litEtat(){let garde='';try{garde=localStorage.getItem(CLE_LOCALE)||''}catch{}
+ const codes=[...new Set([decodeURIComponent(location.hash.slice(1)),garde])].filter(Boolean);if(!codes.length)throw new Error('code');
+ const r=await fetch('https://raw.githubusercontent.com/Hugo-lecarte/mes-bots-en-ligne/etat/etat.json?t='+Date.now(),{cache:'no-store'});if(r.status===404)return{vide:true};if(!r.ok)throw new Error('reseau');const o=await r.json();
+ for(const c of codes){try{const d=await dechiffre(o,c);try{localStorage.setItem(CLE_LOCALE,c)}catch{}return d}catch{}}throw new Error('code')}
+
+const $=id=>document.getElementById(id), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const hm=ms=>new Date(ms).toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'});
+let attente={};
+async function action(q){attente[q]=Date.now();dessine();try{await fetch('/api/action?quoi='+q,{method:'POST',headers:{'X-Mes-Bots':'1'}});}catch{} setTimeout(charge,4000)}
+let D=null;
+function bot(nom,img,etat,texte,bouton){const c=el('div','carte bot');const g=el('div','g');g.append(el('div','n',nom),el('div','e',texte));c.append(g);if(bouton&&!window.LECTURE){const b=el('button',bouton.p?'p':'',bouton.t);b.disabled=!!bouton.off;b.onclick=bouton.f;c.append(b)}return c}
+function dessine(){if(!D)return;const s=D.sante||{},b=$('bots');b.replaceChildren();
+ const mOn=!!s.gw, mR=D.reveilMailoEnCours||(attente['reveille-mailo']&&Date.now()-attente['reveille-mailo']<180e3&&!mOn);
+ b.append(bot('Argos','/icone.png','on',(D.veille?'en veille':'surveille')+' · '+D.alertes+' alerte(s), '+D.remarques+' remarque(s) en 24 h'));
+ b.append(bot('Mailo','',mOn?'on':'off',mR?'Se réveille… (2 à 3 min)':mOn?'Éveillé':D.sommeilMailo?'Dort (sommeil complet)':'Éteint',mOn?{t:'Endormir',f:()=>action('endors-mailo')}:{t:'Réveiller',p:1,off:mR,f:()=>action('reveille-mailo')}));
+ const sOn=!!s.stratos, sR=attente['reveille-stratos']&&Date.now()-attente['reveille-stratos']<90e3&&!sOn;
+ b.append(bot('Stratos','',sOn?'on':'off',sR?'Démarre…':sOn?'Allumé':'Éteint',sOn?null:{t:'Allumer',p:1,off:sR,f:()=>action('reveille-stratos')}));
+ const gj=D.gmailJours,g=$('gmail');g.hidden=!(gj!=null&&gj<=2);g.textContent=gj<0?'La connexion Gmail de Mailo a expiré : clique sur « Réparer » dans Mes bots sur le PC.':'La connexion Gmail de Mailo expire dans '+gj+' jour(s) : renouvelle-la dans Mes bots sur le PC.';
+ const f=$('frise');f.replaceChildren();const j=D.journee;const W=f.clientWidth||320;
+ if(j){const X=ms=>Math.max(0,Math.min(W,(ms-j.debut)/864e5*W)),bar=(x,w,c)=>{const d=el('div','bar');d.style.left=x+'px';d.style.width=Math.max(2,w)+'px';d.style.background=c;f.append(d)};
+  bar(0,W,'#ECE2D6');const C={eveil:'#D85A30',dort:'#C9C7BE',eteint:'#ECE2D6'};for(const sg of j.segments){const a=X(sg.de),z=X(sg.a);if(z-a>=.5)bar(a,z-a,C[sg.etat])}
+  for(const [h,n,k] of [[7.5,'tri','Tri'],[21,'bilan','Bilan']]){const fa=(j.taches||[]).filter(t=>t.texte.startsWith(k)).pop();const c=fa?(fa.genre==='ok'?'#639922':fa.genre==='alerte'?'#E24B4A':'#9A9993'):'#6B4A32';
+   const l=el('div','lbl',n+(fa?(fa.genre==='ok'?' · fait':fa.genre==='alerte'?' · raté':' · sauté'):''));l.style.left=(h/24*W)+'px';l.style.top='2px';l.style.color=c;l.style.fontWeight=600;f.append(l);const m=el('div','bar');m.style.left=(h/24*W-1)+'px';m.style.width='2px';m.style.top='21px';m.style.height='24px';m.style.background=c;f.append(m)}
+  const xn=X(j.maintenant),ln=el('div','bar');ln.style.cssText+=';left:'+(xn-1)+'px;width:2px;top:16px;height:34px;background:#2a1f17';f.append(ln);const lm=el('div','lbl',(window.LECTURE?'état de ':'maintenant ')+hm(j.maintenant));lm.style.left=Math.max(40,Math.min(W-40,xn))+'px';lm.style.top='51px';f.append(lm);
+  for(const h of [0,6,12,18,24]){const l=el('div','lbl',h+' h');l.style.left=Math.max(10,Math.min(W-12,h/24*W))+'px';l.style.top='68px';l.style.color='#8a7b6e';f.append(l)}}
+ const jl=$('journal');jl.replaceChildren();const C2={ok:'#639922',alerte:'#E24B4A',rapport:'#EF9F27',info:'#9A9993'};
+ if(!(D.journal||[]).length)jl.append(el('div','e','Rien pour aujourd\'hui.'));
+ for(const e of D.journal||[]){const r=el('div','ev'),p=el('span','pt');p.style.background=C2[e.genre]||'#9A9993';const g=el('div');g.append(el('b',null,e.bot),document.createElement('br'),el('span',null,e.texte));r.append(el('span','h',hm(e.ts)),p,g);jl.append(r)}
+}
+const jourh=ms=>{const d=new Date(ms),a=new Date();return (d.toDateString()===a.toDateString()?'aujourd\'hui':d.toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long'}))+' à '+hm(ms)};
+async function charge(){try{const n=await litEtat();if(n.vide){$('maj').textContent='Argos n\'a encore rien envoyé.';return}D=n;
+ if(window.LECTURE){const v=Date.now()-D.recu>25*60e3;$('maj').textContent=(v?'PC éteint ou hors ligne. Dernier état reçu ':'PC allumé. État reçu ')+jourh(D.recu)+'.';if(v)$('maj').style.color='#B5483B'}else $('maj').textContent='Mis à jour à '+hm(Date.now());dessine()}catch(e){$('maj').textContent=e.message==='code'?'Scanne le QR code de Mes bots pour ouvrir cette page.':'Impossible de charger l\'état. Vérifie ta connexion internet.'}}
+async function question(){const t=$('qi').value.trim();if(!t)return;$('qb').disabled=true;$('qr').textContent='Argos réfléchit…';
+ try{const r=await fetch('/api/question',{method:'POST',headers:{'content-type':'application/json','X-Mes-Bots':'1'},body:JSON.stringify({texte:t})});$('qr').textContent=(await r.json()).reponse}catch{$('qr').textContent='Pas de réponse du PC.'}$('qb').disabled=false;$('qi').value=''}
+if(window.LECTURE)$('boxq').remove();else $('qb').onclick=question;if(!window.LECTURE)$('qi').addEventListener('keydown',e=>{if(e.key==='Enter')question()});
+charge();setInterval(charge,120000);addEventListener('resize',dessine);document.addEventListener('visibilitychange',()=>{if(!document.hidden)charge()});
+</script></body></html>
